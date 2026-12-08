@@ -1,0 +1,17 @@
+.mps-runs/
+node_modules/
+dist/
+out/
+release/
+.idea/workspace.xml
+
+# User-provided HEIC samples: local only, not committed (third-party content)
+tests/fixtures/heic/*
+!tests/fixtures/heic/README.md
+
+# IDE files (release-v1 R-4)
+.idea/
+*.iml
+
+# Personal Claude Code settings
+.claude/settings.local.json

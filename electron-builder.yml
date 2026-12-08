@@ -1,0 +1,57 @@
+appId: local.imageconverter
+productName: Image Converter
+copyright: Copyright (c) 2026 IvanDuvanOFF
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  - '!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}'
+  - '!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}'
+  - '!**/node_modules/*.d.ts'
+  - '!**/node_modules/.bin'
+asar: true
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableNodeCliInspectArguments: false
+# Native image libraries (sharp/libvips, installed in DEV-02) must be loaded
+# from disk, not from inside the asar archive.
+asarUnpack:
+  - '**/node_modules/sharp/**/*'
+  - '**/node_modules/@img/**/*'
+# No native modules are compiled from source; sharp ships prebuilt binaries.
+npmRebuild: false
+win:
+  executableName: image-converter
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  artifactName: ${name}-${version}-setup-${arch}.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+portable:
+  artifactName: ${name}-${version}-portable-${arch}.${ext}
+linux:
+  executableName: image-converter
+  category: Graphics
+  maintainer: Image Converter <noreply@localhost>
+  synopsis: Offline batch image converter
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+appImage:
+  artifactName: ${name}-${version}-${arch}.${ext}
+deb:
+  artifactName: ${name}_${version}_amd64.${ext}

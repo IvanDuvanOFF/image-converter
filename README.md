@@ -156,25 +156,27 @@ Remaining manual Windows/Linux checks and HEIC limits are recorded in
 
 ## CI and releases
 
-[ci.yml](.github/workflows/ci.yml) runs on pushes and pull requests to `master`.
+Develop on `dev`. [ci.yml](.github/workflows/ci.yml) runs on pushes to `dev` and
+`master`, and on pull requests to `master`.
 On `windows-latest` and `ubuntu-latest`, with Node.js 24, it runs `npm ci`,
 `npm run typecheck` and `npm test`. Private HEIC samples are absent in CI, so the
 corresponding tests skip with a reason.
 
-To prepare a release, update `version` in `package.json` and both root version
-fields in `package-lock.json` (top-level and `packages[""]`). Commit those changes,
-then create and push the matching tag, replacing X.Y.Z with that version:
+To prepare a release, bump `version` in `package.json` and both root version
+fields in `package-lock.json` (top-level and `packages[""]`) on `dev`. Commit the
+changes and merge into `master` through a pull request or a merge followed by a push.
 
-```sh
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
+[release.yml](.github/workflows/release.yml) starts on pushes to `master`.
+[scripts/release-version.mjs](scripts/release-version.mjs) reads `package.json`,
+requires `X.Y.Z` and prints the version; an invalid version fails the workflow
+before builds. Run `npm run release:version` to check it locally. If the tag
+`v<version>` already exists, builds and publication are skipped, with a notice
+in the job summary. The workflow creates the tag itself on the pushed commit.
+Do **not** push `v<version>` tags by hand: a manual tag push does not release anything.
 
-[release.yml](.github/workflows/release.yml) starts on tags matching `v*.*.*`.
-[scripts/check-release-version.mjs](scripts/check-release-version.mjs) requires
-`vX.Y.Z` and an exact match with `package.json`; a mismatch stops the workflow
-before builds. The version check can also be run as
-`npm run check:release-version -- v1.0.0`.
+Release runs share the `release-master` concurrency group with
+`cancel-in-progress: false`: the active run is not cancelled. GitHub keeps only
+one pending run in the group, so a newer push can replace an older pending run.
 
 Each OS installs dependencies, typechecks and tests, then runs
 `npm run dist:win -- --publish never` or

@@ -20,7 +20,7 @@ Vue и Tailwind plugins, aliases @/@shared.
 | npm run pack | Build + electron-builder --dir, unpacked приложение в release/ |
 | npm run dist:win | Build + NSIS и portable x64 |
 | npm run dist:linux | Build + AppImage и deb x64 |
-| npm run check:release-version -- v1.0.0 | Проверка формата тега и совпадения с package.json; без файловых изменений |
+| npm run release:version | Чтение и проверка версии X.Y.Z из package.json, вывод версии; без файловых изменений |
 | npm run verify:package -- win / linux | Проверка native sharp и непустых дистрибутивов текущей версии; без файловых изменений |
 
 Таблица описывает команды; DOC-01 их не запускал.
@@ -57,23 +57,39 @@ REV-01 нашёл 12 audit findings в build toolchain electron-builder, не в
 
 ## CI и релизы
 
-Утверждённая [release-v1 v1](../../specs/release-v1.md) задаёт выпуск через
+Утверждённая [release-v1 v2](../../specs/release-v1.md) задаёт выпуск через
 GitHub Actions и Releases. Первый релиз **v1.0.0** и первый успешный прогон
-GitHub ещё ожидаются; DOC-03 не запускал сборки или тесты.
+GitHub ещё ожидаются; DOC-05 не запускал сборки или тесты.
 
-[ci.yml](../../../.github/workflows/ci.yml) проверяет push/PR в master на
+[ci.yml](../../../.github/workflows/ci.yml) проверяет push в `dev` и `master`,
+а также pull request в `master` на
 windows-latest и ubuntu-latest: Node.js 24, npm ci, npm run typecheck, npm test.
 Личные HEIC-снимки не публикуются, соответствующие проверки пропускаются с причиной.
 
-[release.yml](../../../.github/workflows/release.yml) запускается на тег v*.*.*.
-[check-release-version.mjs](../../../scripts/check-release-version.mjs)
-читает аргумент или GITHUB_REF_NAME, требует vX.Y.Z и совпадение с package.json.
-При ошибке возвращает 1; сборки зависят от успешного завершения этой проверки.
-Перед тегом обновляют version в package.json и оба корневых поля package-lock.json
-(верхний уровень и packages[""]), коммитят изменения, затем выполняют
-`git tag vX.Y.Z` и `git push origin vX.Y.Z`.
+[release.yml](../../../.github/workflows/release.yml) запускается только на push
+в `master`. Разработка ведётся в `dev`: перед релизом поднимают `version` в
+`package.json` и оба корневых поля версии `package-lock.json` (верхний уровень и
+`packages[""]`), коммитят и сливают в `master` через pull request либо merge с push.
+Теги `v<version>` вручную не отправляют: push тега релиз не запускает.
 
-Каждая ОС устанавливает собственные зависимости, выполняет typecheck/test и
+Задание `decide` на ubuntu-latest вызывает
+[release-version.mjs](../../../scripts/release-version.mjs): скрипт читает
+`package.json` (либо файл из первого аргумента), требует `X.Y.Z`, выводит версию
+и возвращает 1 при ошибке. Локальная команда — `npm run release:version`.
+Задание формирует `v<version>` и проверяет тег в `origin` через `git ls-remote`.
+Если тег уже есть, выдаёт notice и сообщение в job summary, устанавливает
+`release=false`; сборка и публикация пропускаются. Иначе передаёт `version`,
+`tag`, `release=true` следующим заданиям. Некорректная версия останавливает workflow до сборки.
+
+Общая workflow concurrency-группа `release-master` с `cancel-in-progress: false`
+исключает одновременное выполнение релизных запусков и отмену активного запуска.
+GitHub оставляет только один ожидающий запуск: новый push может заменить более
+старый ожидающий. Это ограничение очереди отмечено в
+[DEV-07](../../changelog/developer/2026-12-08_140000_DEV-07-auto-release.md);
+обработка каждого промежуточного push не гарантируется.
+
+Задание `build` зависит от `decide` и выполняется только при `release=true`.
+В матрице каждая ОС устанавливает собственные зависимости, выполняет typecheck/test и
 `npm run dist:win -- --publish never` либо
 `npm run dist:linux -- --publish never`. Linux собирается на ubuntu-latest.
 [verify-package.mjs](../../../scripts/verify-package.mjs) проверяет sharp и
@@ -89,10 +105,12 @@ Linux — @img/sharp-linux-x64 с .node и @img/sharp-libvips-linux-x64 с libvi
 - `image-converter-1.0.0-x86_64.AppImage` (electron-builder преобразует x64 в x86_64);
 - `image-converter_1.0.0_amd64.deb`.
 
-После обеих сборок upload/download-artifact@v4 передают файлы заданию публикации.
+Задание `release` зависит от `decide` и обеих сборок `build`;
+upload/download-artifact@v4 передают ему файлы.
 Оно требует ровно четыре дистрибутива, создаёт SHA256SUMS.txt через sha256sum и
 публикует пять файлов с автоматическими заметками через softprops/action-gh-release@v2.
-Имя релиза совпадает с тегом. По умолчанию contents: read; только задание
+Имя релиза совпадает с тегом из `decide`; action создаёт этот тег на коммите
+push (`target_commitish: github.sha`). По умолчанию contents: read; только задание
 публикации получает contents: write и GITHUB_TOKEN. Подпись отключена,
 auto-update и macOS вне объёма. Проверка Linux-пакета, публикация и ручная
 конвертация JPEG → WebP из установленного Linux-релиза (AC-8) ещё не выполнены.

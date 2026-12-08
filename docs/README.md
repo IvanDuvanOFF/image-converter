@@ -4,7 +4,7 @@ Image Converter — офлайн-конвертер изображений дл�
 
 - [Правила координатора](../CLAUDE.md) и [процесс SDD](sdd/README.md).
 - Описание, установка и сборка: [English](../README.md), [Русский](../README.ru.md), [Deutsch](../README.de.md).
-- [Релиз 1.0.0: CI, публикация и README](specs/release-v1.md) — утверждённые требования v1; первый релиз ожидается.
+- [Релиз 1.0.0: CI, публикация и README](specs/release-v1.md) — утверждённые требования v2: авторелиз при push в `master`; первый релиз ожидается.
 - [Архитектура](architecture/README.md), [компоненты](architecture/components/README.md).
 - Роли агентов: `.claude/agents/` ([documenter](../.claude/agents/documenter.md),
   [test-analyst](../.claude/agents/test-analyst.md), [test-writer](../.claude/agents/test-writer.md),

@@ -18,6 +18,8 @@ interface ActiveBatch {
   sender: WebContents
   request: StartBatchRequest
   successfulRoots: Map<string, string>
+  /** Planned output roots in plan order (defines the order of the result). */
+  plannedRoots: string[]
   results: Map<number, FileResult>
 }
 
@@ -44,7 +46,7 @@ export class BatchManager {
 
     const batchId = randomUUID()
     const { outputRoots } = validation.plan
-    this.active.set(batchId, { sender, request, successfulRoots: new Map(), results: new Map() })
+    this.active.set(batchId, { sender, request, successfulRoots: new Map(), plannedRoots: outputRoots, results: new Map() })
 
     const startMessage: MainToWorkerMessage = {
       type: 'start',
@@ -165,7 +167,7 @@ export class BatchManager {
       reason,
       problem,
       files,
-      outputRoots: [...batch.successfulRoots.values()],
+      outputRoots: batch.plannedRoots.filter((root) => batch.successfulRoots.has(pathKey(root))),
       total: files.length,
       succeeded: files.filter((file) => file.status === 'done').length,
       failed: files.filter((file) => file.status === 'error').length,

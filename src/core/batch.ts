@@ -160,5 +160,5 @@ export async function convertBatch(request: BatchRequest, options: ConvertBatchO
   await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => runLane()))
 
   const cancelled = results.some((result) => result.status === 'cancelled')
-  return finish({ status: cancelled ? 'cancelled' : 'completed', files: results, outputRoots: [...successfulRoots.values()] })
+  return finish({ status: cancelled ? 'cancelled' : 'completed', files: results, outputRoots: outputRoots.filter((root) => successfulRoots.has(pathKey(root))) })
 }

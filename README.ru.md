@@ -158,25 +158,27 @@ Linux-сборка и запуск ещё не проверены
 
 ## CI и релизы
 
-[ci.yml](.github/workflows/ci.yml) запускается на push и pull request в `master`.
+Разработка ведётся в `dev`. [ci.yml](.github/workflows/ci.yml) запускается на push
+в `dev` и `master`, а также на pull request в `master`.
 На `windows-latest` и `ubuntu-latest` с Node.js 24 выполняются `npm ci`,
 `npm run typecheck` и `npm test`. Личные HEIC-снимки в CI отсутствуют,
 соответствующие тесты пропускаются с причиной.
 
-Для релиза измените `version` в `package.json` и оба корневых поля версии
-в `package-lock.json` (верхний уровень и `packages[""]`). Закоммитьте изменения,
-затем создайте и отправьте совпадающий тег, заменив X.Y.Z на эту версию:
+Для релиза поднимите `version` в `package.json` и оба корневых поля версии
+в `package-lock.json` (верхний уровень и `packages[""]`) в ветке `dev`.
+Закоммитьте изменения и слейте их в `master` через pull request либо merge с последующим push.
 
-```sh
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
+[release.yml](.github/workflows/release.yml) запускается на push в `master`.
+[scripts/release-version.mjs](scripts/release-version.mjs) читает `package.json`,
+требует формат `X.Y.Z` и выводит версию; некорректная версия завершает workflow
+ошибкой до сборки. Локальная проверка: `npm run release:version`. Если тег
+`v<version>` уже существует, сборки и публикация пропускаются с уведомлением
+в job summary. Workflow сам создаёт тег на отправленном коммите.
+**Не отправляйте** теги `v<version>` вручную: ручной push тега ничего не публикует.
 
-[release.yml](.github/workflows/release.yml) запускается на теги `v*.*.*`.
-[scripts/check-release-version.mjs](scripts/check-release-version.mjs) требует
-формат `vX.Y.Z` и точное совпадение с `package.json`; несовпадение останавливает
-workflow до сборки. Локальная команда проверки:
-`npm run check:release-version -- v1.0.0`.
+Запуски релиза используют общую concurrency-группу `release-master` с
+`cancel-in-progress: false`: активный запуск не отменяется. GitHub хранит только
+один ожидающий запуск в группе, поэтому новый push может заменить предыдущий ожидающий.
 
 На каждой ОС устанавливаются зависимости, выполняются typecheck и тесты, затем
 `npm run dist:win -- --publish never` или

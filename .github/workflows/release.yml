@@ -2,15 +2,15 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    branches: [master]
 
 # Default for every job; only the `release` job is granted write access.
 permissions:
   contents: read
 
+# Serialize releases: a second push waits for the first run instead of cancelling it.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-master
   cancel-in-progress: false
 
 env:
@@ -18,9 +18,15 @@ env:
   CSC_IDENTITY_AUTO_DISCOVERY: false
 
 jobs:
-  check-version:
-    name: Check tag matches package.json
+  decide:
+    name: Decide whether to release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+      tag: ${{ steps.decide.outputs.tag }}
+      release: ${{ steps.decide.outputs.release }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,13 +36,34 @@ jobs:
         with:
           node-version: 24
 
-      - name: Compare tag with package.json version
-        # Reads the tag from GITHUB_REF_NAME (no expression interpolation in the shell).
-        run: node scripts/check-release-version.mjs
+      - name: Read version and check for an existing tag
+        id: decide
+        run: |
+          set -euo pipefail
+          VERSION="$(node scripts/release-version.mjs)"
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          # ls-remote --exit-code: 0 = tag exists, 2 = no matching ref, anything else = error.
+          LS_STATUS=0
+          git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null || LS_STATUS=$?
+          if [ "${LS_STATUS}" -eq 0 ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "### Release skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Tag \`${TAG}\` already exists; bump \`version\` in package.json to publish a new release." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Tag ${TAG} already exists, skipping release."
+          elif [ "${LS_STATUS}" -eq 2 ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} does not exist; releasing."
+          else
+            echo "::error::git ls-remote failed with exit code ${LS_STATUS}; cannot determine whether tag ${TAG} exists."
+            exit "${LS_STATUS}"
+          fi
 
   build:
     name: Build ${{ matrix.platform }}
-    needs: check-version
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
@@ -89,7 +116,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [decide, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -118,8 +145,9 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
+          tag_name: ${{ needs.decide.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.decide.outputs.tag }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |

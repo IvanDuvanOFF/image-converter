@@ -1,10 +1,10 @@
 # release-v1: Релиз 1.0.0 через GitHub Actions и трёхъязычный README
 
-- Version: 1
-- Status: in_progress
+- Version: 2
+- Status: approved
 - Requirements approval: present
-- Confirmation: 2026-12-08, ответ пользователя в чате «Approve» (вместе с ответами на Q-1 и Q-2)
-- Approved version: 1
+- Confirmation: v2 — 2026-12-08, ответы пользователя на вопросы об авторелизе (R-6…R-9: «From package.json», «Windows + Linux», «No, only master», «dev and PRs to master»); v1 — «Approve»
+- Approved version: 2
 - Human acceptance of the result: absent
 
 ## Goal and behavior
@@ -22,10 +22,18 @@
 
 Сценарии:
 
-1. **Проверка изменений (CI).** При push и pull request в основную ветку GitHub Actions
-   запускает `npm ci`, `npm run typecheck` и `npm test` на Windows и Linux (ubuntu).
-2. **Релиз.** Пользователь создаёт тег `vX.Y.Z` и отправляет его. Workflow:
-   - проверяет, что версия тега совпадает с `version` в `package.json`, иначе падает;
+1. **Проверка изменений (CI).** При push в `dev` и `master` и при pull request в `master`
+   GitHub Actions запускает `npm ci`, `npm run typecheck` и `npm test` на Windows и Linux
+   (ubuntu) (R-9).
+2. **Авторелиз при push в `master`** (R-6…R-8; ручные теги релиз больше не запускают).
+   Разработка идёт в ветке `dev`; перед слиянием в `master` пользователь поднимает
+   `version` в `package.json`. Workflow:
+   - читает `version` из `package.json`; если это не `X.Y.Z` — падает;
+   - если тег `v<version>` уже существует — релиза нет (только сообщение в логе), чтобы
+     повторные push без смены версии ничего не публиковали;
+   - иначе собирает и публикует релиз и создаёт тег `v<version>` на этом коммите;
+   - запуски для `master` выполняются строго по очереди (без отмены), поэтому два быстрых
+     push с одной версией не создадут два релиза;
    - на `windows-latest`: `npm ci`, проверки, `npm run dist:win` → установщик NSIS и
      portable `.exe`;
    - на `ubuntu-latest`: `npm ci`, проверки, `npm run dist:linux` → `.AppImage` и `.deb`
@@ -64,9 +72,9 @@
 | ID | Verifiable condition | Check |
 | --- | --- | --- |
 | AC-1 | `README.md`, `README.ru.md`, `README.de.md` существуют, имеют одинаковую структуру разделов и переключатель языка; все команды существуют в `package.json`; все относительные ссылки рабочие | Проверка ссылок + сверка разделов (reviewer) |
-| AC-2 | `ci.yml`: на push/PR в основную ветку `npm ci`, `typecheck`, `test` на windows-latest и ubuntu-latest | Синтаксис YAML локально; первый зелёный прогон на GitHub после push |
-| AC-3 | `release.yml`: на тег `v*.*.*` собираются 4 файла (setup.exe, portable.exe, AppImage, deb) и публикуются в GitHub Release вместе с `SHA256SUMS.txt` | Первый релиз `v1.0.0` на GitHub |
-| AC-4 | Несовпадение тега и `package.json` останавливает релиз до сборки | Чтение workflow + локальная проверка скрипта сравнения |
+| AC-2 | `ci.yml`: на push в `dev`/`master` и PR в `master` — `npm ci`, `typecheck`, `test` на windows-latest и ubuntu-latest | Синтаксис YAML локально; первый зелёный прогон на GitHub после push |
+| AC-3 | `release.yml`: на push в `master` с новой версией собираются 4 файла (setup.exe, portable.exe, AppImage, deb), создаётся тег `v<version>` и публикуется GitHub Release вместе с `SHA256SUMS.txt`; ручной push тега релиз не запускает | Первый релиз `v1.0.0` на GitHub |
+| AC-4 | Если тег `v<version>` уже есть — сборка и публикация пропускаются; версия не `X.Y.Z` — workflow падает до сборки; параллельные запуски для `master` идут по очереди | Чтение workflow + локальная проверка скрипта сравнения |
 | AC-5 | Linux-пакет содержит `sharp-linux-x64`, Windows-пакет — `sharp-win32-x64`; иначе workflow падает | Шаг проверки в workflow; лог первого релиза |
 | AC-6 | В workflow нет секретов, кроме `GITHUB_TOKEN`; права минимальные; сторонние actions закреплены на версии | Ревью |
 | AC-7 | `package.json` версии `1.0.0`; локальные `typecheck`, `test`, `dist:win` проходят | Повторный прогон координатором |
@@ -84,8 +92,13 @@
 - **R-4 (Q-1, решение пользователя 2026-12-08: «Everything except .idea»).** `.idea/` и
   `*.iml` исключаются из git; `docs/`, `CLAUDE.md`, `.claude/` публикуются, имя пользователя
   Windows в путях отчётов и на скриншотах заменяется на `<home>` / скрывается.
-- **R-5 (Q-2, решение пользователя 2026-12-08: «master»).** Основная ветка — `master`;
-  CI запускается на push/PR в `master`.
+- **R-5 (Q-2, решение пользователя 2026-12-08: «master»).** Основная ветка — `master`.
+- **R-6 (v2, решение пользователя 2026-12-08: «From package.json»).** Релиз — при push в
+  `master`, если тега `v<version>` ещё нет; версия берётся из `package.json`.
+- **R-7 (v2, «Windows + Linux»).** Состав релиза не меняется: setup.exe, portable.exe,
+  AppImage, deb, `SHA256SUMS.txt`.
+- **R-8 (v2, «No, only master»).** Push тега вручную релиз не запускает.
+- **R-9 (v2, «dev and PRs to master»).** CI — на push в `dev` и `master` и на PR в `master`.
 
 Закрытые вопросы:
 
@@ -117,3 +130,8 @@
   записано как результат ручной проверки сборки; формальная приёмка пакета
   mvp-batch-converter (FL-05) подтверждается отдельно.
 - 2026-12-08 — v1 утверждена пользователем («Approve»), Q-1 → R-4, Q-2 → R-5.
+- 2026-12-08 — v2: авторелиз при push в `master` по версии из `package.json` (R-6…R-9), утверждена ответами пользователя.
+- 2026-12-08 — первые прогоны на GitHub: CI на `master` зелёный (Windows, Ubuntu); релиз по тегу
+  `v1.0.0` (старый workflow v1) упал на тесте RI-15, ничего не опубликовано. Решение
+  пользователя по RI-16 — удалить тег `v1.0.0` и выпустить 1.0.0 авторелизом
+  ([заметка](../changelog/coordinator/2026-12-08_170000_github-first-runs.md)).

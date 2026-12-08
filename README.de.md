@@ -163,26 +163,29 @@ den [offenen Prüfungen](docs/changelog/flags.md).
 
 ## CI und Releases
 
-[ci.yml](.github/workflows/ci.yml) läuft bei Pushes und Pull Requests für `master`.
+Die Entwicklung erfolgt in `dev`. [ci.yml](.github/workflows/ci.yml) läuft bei
+Pushes nach `dev` und `master` sowie bei Pull Requests nach `master`.
 Mit Node.js 24 werden auf `windows-latest` und `ubuntu-latest` `npm ci`,
 `npm run typecheck` und `npm test` ausgeführt. Private HEIC-Aufnahmen fehlen in CI;
 die betreffenden Tests werden mit Begründung übersprungen.
 
 Für ein Release `version` in `package.json` und beide Versionsfelder an der
-Wurzel von `package-lock.json` (oberste Ebene und `packages[""]`) aktualisieren.
-Die Änderungen committen, dann den passenden Tag erstellen und pushen;
-X.Y.Z durch diese Version ersetzen:
+Wurzel von `package-lock.json` (oberste Ebene und `packages[""]`) in `dev` erhöhen.
+Die Änderungen committen und per Pull Request oder Merge mit anschließendem Push
+in `master` übernehmen.
 
-```sh
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
+[release.yml](.github/workflows/release.yml) startet bei Pushes nach `master`.
+[scripts/release-version.mjs](scripts/release-version.mjs) liest `package.json`,
+verlangt `X.Y.Z` und gibt die Version aus; eine ungültige Version lässt den
+Workflow vor dem Build fehlschlagen. Lokal mit `npm run release:version` prüfen.
+Existiert der Tag `v<version>` bereits, werden Builds und Veröffentlichung
+übersprungen; ein Hinweis erscheint in der Job-Zusammenfassung. Der Workflow
+erstellt den Tag selbst am gepushten Commit. Tags `v<version>` **nicht manuell
+pushen**: Ein manueller Tag-Push veröffentlicht nichts.
 
-[release.yml](.github/workflows/release.yml) startet bei Tags nach dem Muster
-`v*.*.*`. [scripts/check-release-version.mjs](scripts/check-release-version.mjs)
-verlangt `vX.Y.Z` und die exakte Übereinstimmung mit `package.json`. Bei Abweichung
-stoppt der Workflow vor dem Build. Lokal lässt sich die Prüfung mit
-`npm run check:release-version -- v1.0.0` ausführen.
+Release-Läufe verwenden die gemeinsame Concurrency-Gruppe `release-master` mit
+`cancel-in-progress: false`: Der aktive Lauf wird nicht abgebrochen. GitHub hält
+nur einen wartenden Lauf pro Gruppe; ein neuer Push kann einen älteren wartenden Lauf ersetzen.
 
 Auf jedem Betriebssystem werden Abhängigkeiten installiert, Typen geprüft und
 Tests ausgeführt, danach `npm run dist:win -- --publish never` bzw.
